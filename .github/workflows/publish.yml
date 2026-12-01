@@ -1,9 +1,7 @@
-name: Publish mirror
+name: Publish redirect
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 4 * * *"
   push:
     branches: [main]
 
@@ -17,26 +15,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mirror:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Mirror the live storefront
+      - name: Build the redirect
         run: |
           set -euo pipefail
-          mkdir -p dist/api
-          base="https://lotl-8nq4m0.freebuff.site"
-          for file in index.html styles.css enhance.css cinema.css app.js enhance.js cinema.js console.js icon.svg; do
-            curl -fsSL "$base/$file" -o "dist/$file"
-          done
-          curl -fsSL "$base/api/store" -o "dist/api/store"
+          mkdir -p dist
+          cat > dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <title>LOTL — the market after dark</title>
+              <link rel="canonical" href="https://lotl-8nq4m0.freebuff.site/">
+              <meta http-equiv="refresh" content="0; url=https://lotl-8nq4m0.freebuff.site/">
+              <script>location.replace('https://lotl-8nq4m0.freebuff.site/');</script>
+            </head>
+            <body style="background:#08090D;color:#EDF1FA;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+              <p>LOTL lives at <a style="color:#EDF1FA" href="https://lotl-8nq4m0.freebuff.site/">lotl-8nq4m0.freebuff.site</a>.</p>
+            </body>
+          </html>
+          HTML
           touch dist/.nojekyll
-          ls -la dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
-    needs: mirror
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
