@@ -1,0 +1,46 @@
+name: Publish mirror
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror the live storefront
+        run: |
+          set -euo pipefail
+          mkdir -p dist/api
+          base="https://lotl-8nq4m0.freebuff.site"
+          for file in index.html styles.css enhance.css cinema.css app.js enhance.js cinema.js console.js icon.svg; do
+            curl -fsSL "$base/$file" -o "dist/$file"
+          done
+          curl -fsSL "$base/api/store" -o "dist/api/store"
+          touch dist/.nojekyll
+          ls -la dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: mirror
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
